@@ -10,11 +10,6 @@ export class CameraSystem {
     this.camera = camera
   }
 
-  // Returns current yaw for use in MovementSystem
-  getYaw(): number {
-    return this.yaw
-  }
-
   update(player: Player): void {
     const ballPos = player.mesh.position
 
@@ -30,5 +25,13 @@ export class CameraSystem {
     )
 
     this.camera.lookAt(ballPos)
+  }
+
+  // Returns the yaw angle from camera to ball — used by MovementSystem
+  // so that W always means "away from camera" regardless of camera position.
+  getCameraYaw(player: Player): number {
+    const dx = this.camera.position.x - player.mesh.position.x
+    const dz = this.camera.position.z - player.mesh.position.z
+    return Math.atan2(dx, dz)
   }
 }

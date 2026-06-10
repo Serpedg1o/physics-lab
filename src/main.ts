@@ -9,7 +9,6 @@ import { UIManager } from './UIManager'
 import { GROUND_SIZE, GROUND_FRICTION } from './config'
 
 async function main() {
-  // ─── Renderer ──────────────────────────────────────────────
   const renderer = new THREE.WebGLRenderer({ antialias: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   renderer.setSize(window.innerWidth, window.innerHeight)
@@ -23,23 +22,13 @@ async function main() {
     renderer.setSize(window.innerWidth, window.innerHeight)
   })
 
-  // ─── Scene ─────────────────────────────────────────────────
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x1a1a2e)
   scene.fog = new THREE.Fog(0x1a1a2e, 60, 180)
 
-  // ─── Camera ────────────────────────────────────────────────
-  const camera = new THREE.PerspectiveCamera(
-    60,
-    window.innerWidth / window.innerHeight,
-    0.1,
-    400
-  )
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 400)
 
-  // ─── Lighting ──────────────────────────────────────────────
-  const ambient = new THREE.AmbientLight(0xffffff, 0.4)
-  scene.add(ambient)
-
+  scene.add(new THREE.AmbientLight(0xffffff, 0.4))
   const sun = new THREE.DirectionalLight(0xffffff, 1.2)
   sun.position.set(20, 40, 10)
   sun.castShadow = true
@@ -52,39 +41,26 @@ async function main() {
   sun.shadow.camera.bottom = -80
   scene.add(sun)
 
-  // ─── Ground (visual) ───────────────────────────────────────
-  const groundGeo = new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE, 40, 40)
-  const groundMat = new THREE.MeshStandardMaterial({
-    color: 0x16213e,
-    roughness: 0.9,
-    metalness: 0.0,
-  })
-  const groundMesh = new THREE.Mesh(groundGeo, groundMat)
+  const groundMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE, 40, 40),
+    new THREE.MeshStandardMaterial({ color: 0x16213e, roughness: 0.9 })
+  )
   groundMesh.rotation.x = -Math.PI / 2
   groundMesh.receiveShadow = true
   scene.add(groundMesh)
+  scene.add(new THREE.GridHelper(GROUND_SIZE, 80, 0x0f3460, 0x0f3460))
 
-  // Grid helper for spatial reference
-  const grid = new THREE.GridHelper(GROUND_SIZE, 80, 0x0f3460, 0x0f3460)
-  scene.add(grid)
-
-  // ─── Physics ───────────────────────────────────────────────
   const physicsWorld = new PhysicsWorld()
   await physicsWorld.init()
 
-  // Ground collider (static, infinite half-space at y=0)
-  const groundBodyDesc = RAPIER.RigidBodyDesc.fixed()
-  const groundBody = physicsWorld.world.createRigidBody(groundBodyDesc)
-  const groundColliderDesc = RAPIER.ColliderDesc.cuboid(
-    GROUND_SIZE / 2,
-    0.1,
-    GROUND_SIZE / 2
+  const groundBody = physicsWorld.world.createRigidBody(RAPIER.RigidBodyDesc.fixed())
+  physicsWorld.world.createCollider(
+    RAPIER.ColliderDesc.cuboid(GROUND_SIZE / 2, 0.1, GROUND_SIZE / 2)
+      .setTranslation(0, -0.1, 0)
+      .setFriction(GROUND_FRICTION),
+    groundBody
   )
-    .setTranslation(0, -0.1, 0)
-    .setFriction(GROUND_FRICTION)
-  physicsWorld.world.createCollider(groundColliderDesc, groundBody)
 
-  // ─── Systems ───────────────────────────────────────────────
   const input = new InputSystem()
   input.init()
 
@@ -95,35 +71,27 @@ async function main() {
   const cameraSystem = new CameraSystem(camera)
   const ui = new UIManager()
 
-  // ─── Loop ──────────────────────────────────────────────────
   function loop() {
     requestAnimationFrame(loop)
 
     const inputState = input.getState()
 
-    // Reset
     if (input.consumeReset()) {
       player.reset()
     }
 
-    // Update camera yaw for movement direction
-    movement.cameraYaw = cameraSystem.getYaw()
-
-    // Apply movement forces
+    cameraSystem.update(player)
+    movement.cameraYaw = cameraSystem.getCameraYaw(player)
     movement.apply(player, inputState)
 
-    // Step physics
     physicsWorld.step()
-
-    // Sync Three.js mesh to physics
     player.syncMesh()
 
-    // Camera follow
-    cameraSystem.update(player)
+    const vel = player.getVelocity()
+    player.updateVisualRotation(vel.x, vel.z)
 
-    // HUD
     const speed = movement.getHorizontalSpeed(player)
-    ui.update(speed, inputState.boost)
+    ui.update(speed, inputState.boost, vel.x, vel.y, vel.z)
 
     renderer.render(scene, camera)
   }

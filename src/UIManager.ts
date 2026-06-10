@@ -4,6 +4,7 @@ export class UIManager {
   private maxSpeedEl: HTMLDivElement
   private boostEl: HTMLDivElement
   private fpsEl: HTMLDivElement
+  private velEl: HTMLDivElement
 
   private maxSpeedRecorded = 0
   private lastTime = performance.now()
@@ -29,6 +30,7 @@ export class UIManager {
     this.maxSpeedEl = this.makeEl()
     this.boostEl    = this.makeEl()
     this.fpsEl      = this.makeEl()
+    this.velEl      = this.makeEl()
 
     document.body.appendChild(this.container)
   }
@@ -39,11 +41,9 @@ export class UIManager {
     return el
   }
 
-  update(speed: number, boostActive: boolean): void {
-    // Track max speed
+  update(speed: number, boostActive: boolean, vx: number, vy: number, vz: number): void {
     if (speed > this.maxSpeedRecorded) this.maxSpeedRecorded = speed
 
-    // FPS counter
     this.frameCount++
     const now = performance.now()
     if (now - this.lastTime >= 500) {
@@ -56,5 +56,6 @@ export class UIManager {
     this.maxSpeedEl.textContent = `Max Speed: ${this.maxSpeedRecorded.toFixed(2)} u/s`
     this.boostEl.textContent    = `Boost:     ${boostActive ? 'ON  [SHIFT]' : 'off'}`
     this.fpsEl.textContent      = `FPS:       ${this.fps}`
+    this.velEl.textContent      = `VX:${vx.toFixed(2)} VY:${vy.toFixed(2)} VZ:${vz.toFixed(2)}`
   }
 }
